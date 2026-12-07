@@ -56,17 +56,41 @@ return view.extend({
                 });
         };
 
+        // Tombol EnggiMode (Hidden secara default karena default dropdown adalah Quectel)
+        var btnEnggiMode = E('button', {
+            'id': 'btn_enggimode',
+            'class': 'btn cbi-button-action',
+            'style': 'display: none; background-color: #f0ad4e !important; color: #000 !important; font-weight: bold; border: none;',
+            'click': function() {
+                handleAction('enggimode');
+            }
+        }, 'EnggiMode');
+
         return E('div', { 'class': 'cbi-map' }, [
             E('h2', {}, 'IMEI Tool - LemWrt Custom'),
             E('div', { 'class': 'cbi-section' }, [
-                // Modem Type
+                // Modem Type + Conditional EnggiMode Button
                 E('div', { 'class': 'cbi-value' }, [
                     E('label', { 'class': 'cbi-value-title' }, 'Modem Type'),
-                    E('div', { 'class': 'cbi-value-field' }, [
-                        E('select', { 'id': 'modem_type', 'class': 'cbi-input-select' }, [
+                    E('div', { 'class': 'cbi-value-field', 'style': 'display: flex; gap: 8px; align-items: center;' }, [
+                        E('select', { 
+                            'id': 'modem_type', 
+                            'class': 'cbi-input-select',
+                            'style': 'flex: 1;',
+                            'change': function(ev) {
+                                var btn = document.getElementById('btn_enggimode');
+                                if (ev.target.value === 'rw350r') {
+                                    btn.style.display = 'inline-block';
+                                } else {
+                                    btn.style.display = 'none';
+                                }
+                            }
+                        }, [
                             E('option', { 'value': 'quectel' }, 'Quectel RM520N-GL'),
+                            E('option', { 'value': 'rw350r' }, 'Rolling Wireless RW350R-GL'),
                             E('option', { 'value': 'dell' }, 'Dell DW5821e')
-                        ])
+                        ]),
+                        btnEnggiMode
                     ])
                 ]),
 
@@ -82,6 +106,44 @@ return view.extend({
                     ])
                 ]), 
 
+                // Preset AT Command Native RW350R-GL
+                E('div', { 'class': 'cbi-value' }, [
+                    E('label', { 'class': 'cbi-value-title' }, 'Preset AT Config'),
+                    E('div', { 'class': 'cbi-value-field' }, [
+                        E('select', { 
+                            'id': 'preset_at', 
+                            'class': 'cbi-input-select',
+                            'change': function(ev) {
+                                var selectedCmd = ev.target.value;
+                                if (selectedCmd) {
+                                    document.getElementById('custom_at_cmd').value = selectedCmd;
+                                }
+                            }
+                        }, [
+                            E('option', { 'value': '' }, '-- Pilih Preset AT Command RW350R-GL --'),
+                            E('option', { 'value': 'ATI' }, 'Info Firmware & Model (ATI)'),
+                            E('option', { 'value': 'AT+CGSN' }, 'Cek IMEI (AT+CGSN)'),
+                            E('option', { 'value': 'AT+ECELL' }, 'RW350R: Cek Info Cell & Sinyal (AT+ECELL)'),
+                            E('option', { 'value': 'AT+ENBR' }, 'RW350R: Cek Neighbor Cell / PCI (AT+ENBR)'),
+                            E('option', { 'value': 'AT+EREGINFO' }, 'RW350R: Cek Status Registrasi 4G/5G (AT+EREGINFO)'),
+                            E('option', { 'value': 'AT+ESRVSTATE' }, 'RW350R: Cek Service State (AT+ESRVSTATE)'),
+                            E('option', { 'value': 'AT+ERAT?' }, 'RW350R: Cek Mode Jaringan Aktif (AT+ERAT?)'),
+                            E('option', { 'value': 'AT+ERAT=6' }, 'RW350R: Set 4G LTE Only (AT+ERAT=6)'),
+                            E('option', { 'value': 'AT+ERAT=14' }, 'RW350R: Set 5G NR Only (AT+ERAT=14)'),
+                            E('option', { 'value': 'AT+ERAT=15' }, 'RW350R: Set 4G + 5G Auto (AT+ERAT=15)'),
+                            E('option', { 'value': 'AT+ERPRAT?' }, 'RW350R: Cek Prioritas RAT (AT+ERPRAT?)'),
+                            E('option', { 'value': 'AT+E5GOPT?' }, 'RW350R: Cek Opsi 5G SA/NSA (AT+E5GOPT?)'),
+                            E('option', { 'value': 'AT+EPBSE?' }, 'RW350R: Cek Band Lock LTE & 5G (AT+EPBSE?)'),
+                            E('option', { 'value': 'AT+EMODCFG?' }, 'RW350R: Cek Modem Config (AT+EMODCFG?)'),
+                            E('option', { 'value': 'AT+EOPS?' }, 'RW350R: Cek Operator Jaringan (AT+EOPS?)'),
+                            E('option', { 'value': 'AT+EONS' }, 'RW350R: Cek Nama Operator PLMN (AT+EONS)'),
+                            E('option', { 'value': 'AT+ELCE' }, 'RW350R: Cek Estimasi Kapasitas Link (AT+ELCE)'),
+                            E('option', { 'value': 'AT+C5GNSSAI' }, 'RW350R: Cek 5G Network Slice NSSAI (AT+C5GNSSAI)'),
+                            E('option', { 'value': 'AT+CFUN=1,1' }, 'Reboot / Restart Modem (AT+CFUN=1,1)')
+                        ])
+                    ])
+                ]),
+
                 // Custom AT Command
                 E('div', { 'class': 'cbi-value' }, [
                     E('label', { 'class': 'cbi-value-title' }, 'Custom AT Command'),
@@ -89,7 +151,7 @@ return view.extend({
                         E('input', { 
                             'id': 'custom_at_cmd', 
                             'class': 'cbi-input-text', 
-                            'placeholder': 'Contoh: AT+CFUN=1,1',
+                            'placeholder': 'Pilih preset di atas atau ketik manual...',
                             'style': 'flex: 1;'
                         }),
                         E('button', {
@@ -137,7 +199,6 @@ return view.extend({
                     E('div', { 'class': 'cbi-value-field', 'style': 'display: flex; gap: 8px; align-items: center;' }, [
                         E('select', { 'id': 'backup_select', 'class': 'cbi-input-select', 'style': 'flex: 1;' }, 
                             backupFiles.length > 0 ? backupFiles.map(function(file) {
-                                // Menampilkan nama tanpa .txt di UI
                                 var cleanName = file.name.replace(/\.txt$/, '');
                                 return E('option', { 'value': file.name }, cleanName);
                             }) : [ E('option', { 'value': '' }, '-- Tidak ada file backup --') ]
