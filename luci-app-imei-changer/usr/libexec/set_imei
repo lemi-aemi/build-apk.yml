@@ -4,7 +4,7 @@ ACTION=$1
 MODEM_TYPE=$2
 PORT=$3
 IMEI=$4
-CUSTOM_CMD=$5 # Parameter ke-5 untuk AT Command / Nama File Backup
+CUSTOM_CMD=$5
 
 if [ "$ACTION" != "list_backups" ] && [ "$ACTION" != "load_backup" ] && [ ! -e "$PORT" ]; then
     echo "[Error] Port $PORT tidak ditemukan!"
@@ -24,17 +24,27 @@ send_at() {
 
 case "$ACTION" in
     "check")
-        echo "[Info] Mengecek status pada $PORT..."
-        [ "$MODEM_TYPE" = "dell" ] && send_at "AT^NV=550" || send_at "ATI;+CGSN"
+        echo "[Info] Mengecek status pada $PORT ($MODEM_TYPE)..."
+        if [ "$MODEM_TYPE" = "dell" ]; then
+            send_at "AT^NV=550"
+        elif [ "$MODEM_TYPE" = "rw350r" ]; then
+            send_at "AT+CGSN"
+        else
+            send_at "ATI;+CGSN"
+        fi
         ;;
     "update")
         [ -z "$IMEI" ] && echo "[Error] IMEI kosong!" && exit 1
         if [ "$MODEM_TYPE" = "dell" ]; then
             send_at "AT^NV=550,9,\"$IMEI\""
+        elif [ "$MODEM_TYPE" = "rw350r" ]; then
+            # Rolling Wireless RW350R-GL (MediaTek T750)
+            send_at "AT+EGMREXT=1,7,\"$IMEI\""
         else
+            # Quectel RM520N-GL
             send_at "AT+EGMR=1,7,\"$IMEI\""
         fi
-        echo "[Info] Selesai. Gunakan AT Send: AT+CFUN=1,1 jika perlu restart modem."
+        echo "[Info] Selesai. Klik tombol AT+CFUN=1,1 untuk restart modem agar IMEI aktif."
         ;;
     "custom")
         if [ -n "$CUSTOM_CMD" ]; then
@@ -48,8 +58,12 @@ case "$ACTION" in
         echo "[Action] Mengirim perintah restart modem: AT+CFUN=1,1 pada $PORT"
         send_at "AT+CFUN=1,1"
         ;;
+    "enggimode")
+        echo "[Action] Mengaktifkan Engineering Mode RW350R-GL (AT+ESUO=4) pada $PORT..."
+        send_at "AT+ESUO=4"
+        ;;
     "backup")
-        echo "[Action] Mengambil Backup IMEI dari modem $PORT..."
+        echo "[Action] Mengambil Backup IMEI dari modem $PORT ($MODEM_TYPE)..."
         if [ "$MODEM_TYPE" = "dell" ]; then
             IMEI_OUT=$(send_at "AT^NV=550")
         else
@@ -59,7 +73,6 @@ case "$ACTION" in
         DETECTED_IMEI=$(echo "$IMEI_OUT" | grep -oE '[0-9]{15}' | head -n 1)
         if [ -n "$DETECTED_IMEI" ]; then
             mkdir -p /etc/config/imei_backups
-            # Menyimpan file dengan nama Nomor IMEI.txt
             echo "$DETECTED_IMEI" > "/etc/config/imei_backups/${DETECTED_IMEI}.txt"
             echo "[OK] IMEI Terdeteksi: $DETECTED_IMEI"
             echo "[OK] Berhasil disimpan di: /etc/config/imei_backups/${DETECTED_IMEI}.txt"
@@ -81,6 +94,6 @@ case "$ACTION" in
         fi
         ;;
     *)
-        echo "Usage: $0 {check|update|custom|cfun|backup|list_backups|load_backup} {type} {port} [imei/cmd]"
+        echo "Usage: $0 {check|update|custom|cfun|enggimode|backup|list_backups|load_backup} {type} {port} [imei/cmd]"
         ;;
 esac
